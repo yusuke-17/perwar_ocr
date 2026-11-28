@@ -1338,6 +1338,23 @@ def test_ndlocr_record_keeps_engine_version_and_low_confidence(tmp_path, capsys)
     assert "切り落としました" not in out
 
 
+def test_upgrading_ndlocr_keeps_version_of_earlier_records(tmp_path):
+    """版を上げても前の記録の版は書き換わらず、新しい記録には新しい版が残る（仕様: 版を上げる前の記録はそのまま）"""
+    first, second = _real_pngs(tmp_path / "input", 2)
+    old_client = _ndlocr_client(tmp_path, [ndlocr_column("甲號　舊版ニテ讀ム", 900)])
+    new_client = NdlocrLiteClient(
+        install_fake_ndlocr(tmp_path / "ndlocr-v2"),
+        backend=FakeNdlocrBackend(lines=[ndlocr_column("乙號　新版ニテ讀ム", 900)]),
+        version_reader=lambda _root: "2.0.0",
+    )
+
+    process_single(_args(tmp_path), first, client=old_client, modernizer=EchoModernizer())
+    process_single(_args(tmp_path), second, client=new_client, modernizer=EchoModernizer())
+
+    versions = {_meta(doc)["title"]: _meta(doc)["ocr"]["engine_version"] for doc in _docs(tmp_path)}
+    assert versions == {"甲號　舊版ニテ讀ム": "1.3.1", "乙號　新版ニテ讀ム": "2.0.0"}
+
+
 def test_ndlocr_record_without_low_confidence(tmp_path, capsys):
     """すべての行の信頼度が閾値以上なら、警告もメタ情報も出ない"""
     [image] = _real_pngs(tmp_path / "input", 1)

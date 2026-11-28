@@ -15,7 +15,7 @@ context: |
   【絶対制約】完全ローカル実行:
   input/ output/ library/ の資料を外部API・クラウドサービスへ送信することを禁止する。
   クラウドOCR、クラウドLLM、資料内容を含む外部通信を伴う案は提案しないこと。
-  NVIDIA GPUなし（NDLOCR ver.2等のGPU前提ツールは選択肢に入らない）。
+  NVIDIA GPUなし（NDLOCR（Lite ではない別製品）ver.2 等のGPU前提ツールは選択肢に入らない。NDLOCR-Lite 2.0.0 は CPU で動く）。
 
   【絶対制約】pkg/senzen_word/ は外部依存ゼロ:
   PyPI公開用の独立パッケージであり、Ollama・jaconv等に依存させてはならない。

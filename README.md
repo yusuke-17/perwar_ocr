@@ -31,7 +31,7 @@ ollama pull glm-ocr
 
 ### 3. NDLOCR-Lite（既定の OCR エンジン）の取得
 
-NDLOCR-Lite は git の submodule として `vendor/ndlocr-lite` に置く（タグ 1.3.1 に固定。モデル込みで約 160MB）。
+NDLOCR-Lite は git の submodule として `vendor/ndlocr-lite` に置く（タグ 2.0.0 に固定。モデル込みで約 190MB）。
 パッケージとしてではなく、ソースのまま使う（上流の配布設定の不具合で、インストールすると起動しないため）。
 
 ```bash
@@ -268,7 +268,12 @@ git add vendor/ndlocr-lite
 git commit -m "NDLOCR-Liteを<新しいタグ>に更新"
 ```
 
-モデルのファイル名が変わった版では、`utils/ndlocr_client.py` のモデル名（v1.3.1 の CLI の既定値を写したもの）も直す。
+モデルのファイル名が変わった版では、`utils/ndlocr_client.py` のモデル名（v2.0.0 の CLI の既定値を写したもの）も直す。
+
+v2.0.0 の使い方で、上流の既定と違うところが 2 つある（理由は `survey/ndlocr-lite-v2-survey.md` と `openspec/changes/archive/` の ndlocr-lite-v2 の design）。
+
+- **異体字包摂は使わない**。検索用に字を代表字へ寄せる表で、本文に当てると「牛肉→牛宍」「埼玉→崎玉」のような誤変換が出る。旧字体の変換は senzen_word が担う
+- **すべての列を 100 字用の認識モデルで読む**。上流の既定（30・50・100 字用の使い分け）では、長い列の後半を信頼度が高いまま読み落とすことがある
 
 ### OCRの反復対策と警告（GLM-OCR）
 
@@ -484,7 +489,7 @@ uv run prewar clean library 2026-05-24_画像名    # ドキュメントIDを指
 
 ## ライセンスと出典
 
-- OCR エンジンとして、国立国会図書館が公開する [NDLOCR-Lite](https://github.com/ndl-lab/ndlocr-lite)（v1.3.1）を使用している。
+- OCR エンジンとして、国立国会図書館が公開する [NDLOCR-Lite](https://github.com/ndl-lab/ndlocr-lite)（v2.0.0）を使用している。
   NDLOCR-Lite は [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja) で公開されている（出典: 国立国会図書館「NDLOCR-Lite」）。
   ソースには手を加えていない。実行時に使うライブラリのライセンスは `vendor/ndlocr-lite/LICENCE_DEPENDENCEIES` を参照
 - NDLOCR-Lite のレイアウト認識モデルは DEIMv2（Apache License 2.0）で、Meta の DINOv3 を基にしているため、

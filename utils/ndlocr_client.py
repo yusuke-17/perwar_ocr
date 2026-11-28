@@ -42,11 +42,10 @@ NDLOCR_ENGINE = "ndlocr-lite"
 # 版が取れないときに記録へ残す値
 UNKNOWN_VERSION = "不明"
 
-# v1.3.1 の CLI の既定値（src/ocr.py の main()）を写したもの。版を上げたらここも見直す
-_DET_MODEL = "deim-s-1024x1024.onnx"
-_REC_MODEL_30 = "parseq-ndl-24x256-30-tiny-189epoch-tegaki3-r8data-202604.onnx"
-_REC_MODEL_50 = "parseq-ndl-24x384-50-tiny-300epoch-tegaki3-r8data-202604.onnx"
-_REC_MODEL_100 = "parseq-ndl-24x768-100-tiny-153epoch-tegaki3-r8data-202604.onnx"
+# v2.0.0 の CLI の既定値（src/ocr.py の main()）を写したもの。版を上げたらここも見直す。
+# 認識モデルは 100 字用だけを使う（30 字用・50 字用は長い列を途中で打ち切るため。UpstreamBackend の docstring）
+_DET_MODEL = "deim-s-1024x1024-261124.onnx"
+_REC_MODEL_100 = "parseq-ndl-24x768-100-tiny-153epoch-261124.onnx"
 _DET_CLASSES = "ndl.yaml"
 _REC_CLASSES = "NDLmoji.yaml"
 _DET_THRESHOLDS = {"det_score_threshold": 0.2, "det_conf_threshold": 0.25, "det_iou_threshold": 0.2}
@@ -57,8 +56,6 @@ REQUIRED_FILES = (
     f"src/config/{_DET_CLASSES}",
     f"src/config/{_REC_CLASSES}",
     f"src/model/{_DET_MODEL}",
-    f"src/model/{_REC_MODEL_30}",
-    f"src/model/{_REC_MODEL_50}",
     f"src/model/{_REC_MODEL_100}",
 )
 
@@ -202,7 +199,7 @@ def missing_files(root: Path) -> list[str]:
 
 
 def read_ndlocr_version(root: Path) -> str:
-    """NDLOCR-Lite の版（submodule のタグ。例: "1.3.1"）。取れなければ「不明」
+    """NDLOCR-Lite の版（submodule のタグ。例: "2.0.0"）。取れなければ「不明」
 
     上流の pyproject.toml と --version は配布用ビルドでしか正しい版にならないため、タグから取る。
     root 自体が git の作業ツリーでない（手で置いた）ときは、外側のプロジェクトのタグを拾わないよう「不明」にする。
@@ -240,6 +237,12 @@ class UpstreamBackend:
 
     公式の安定 API ではない内部関数（get_detector・get_recognizer・_run_ocr_on_image_array）に頼る。
     submodule でコミットごと固定しているので勝手には変わらない。版を上げたら結合テストで確かめる。
+    v2.0.0 の異体字包摂（_run_ocr_on_image_array の text_transform）は渡さない。検索用に字を代表字へ寄せる表で、
+    本文では「肉→宍」のような誤変換が出る（survey/ndlocr-lite-v2-survey.md）。旧字体の変換は senzen_word が担う。
+
+    認識モデルは 100 字用だけを読み込み、上流の 30 字用・50 字用の引数にも同じものを渡す。上流は見込みの字数で
+    短い用のモデルから読み、30 字用が 25 字未満・50 字用が 45 字未満を返すとそれで確定するため、長い列の後半を
+    信頼度が高いまま読み落とすことがある（v2.0.0 で手元 10 枚のうち 7 列。openspec の ndlocr-lite-v2 の design D5）。
     """
 
     def __init__(self):
@@ -263,8 +266,6 @@ class UpstreamBackend:
         args = argparse.Namespace(
             det_weights=str(model_dir / _DET_MODEL),
             det_classes=str(config_dir / _DET_CLASSES),
-            rec_weights30=str(model_dir / _REC_MODEL_30),
-            rec_weights50=str(model_dir / _REC_MODEL_50),
             rec_weights=str(model_dir / _REC_MODEL_100),
             rec_classes=str(config_dir / _REC_CLASSES),
             device="cpu",
@@ -272,19 +273,15 @@ class UpstreamBackend:
             **_DET_THRESHOLDS,
         )
         ocr = self._ocr
-        self._models = (
-            ocr.get_detector(args),
-            ocr.get_recognizer(args, weights_path=args.rec_weights30),
-            ocr.get_recognizer(args, weights_path=args.rec_weights50),
-            ocr.get_recognizer(args),
-        )
+        self._models = (ocr.get_detector(args), ocr.get_recognizer(args))
 
     def recognize(self, image, name: str) -> list[dict]:
-        detector, rec30, rec50, rec100 = self._models
+        detector, recognizer = self._models
         # 可視化しないので出力先には何も書かれないが、引数として要るので一時ディレクトリを渡す
         with tempfile.TemporaryDirectory() as outdir:
+            # 30 字用・50 字用・100 字用の枠すべてに 100 字用を渡す（docstring の理由）
             result = self._ocr._run_ocr_on_image_array(
-                detector, rec30, rec50, rec100, name, image, outdir, save_viz=False
+                detector, recognizer, recognizer, recognizer, name, image, outdir, save_viz=False
             )
         return result["json_lines"]
 

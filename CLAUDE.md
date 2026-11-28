@@ -6,7 +6,7 @@
 
 ## 技術スタック
 - Python 3.13+ / uv（パッケージ管理）
-- NDLOCR-Lite（既定のOCRエンジン、国立国会図書館、CPU/ONNX、CC BY 4.0）。git submodule で `vendor/ndlocr-lite`（タグ 1.3.1）に置き、ソースのまま `utils/ndlocr_client.py` から呼ぶ
+- NDLOCR-Lite（既定のOCRエンジン、国立国会図書館、CPU/ONNX、CC BY 4.0）。git submodule で `vendor/ndlocr-lite`（タグ 2.0.0）に置き、ソースのまま `utils/ndlocr_client.py` から呼ぶ。上流の異体字包摂は使わず、認識は 100 字用モデルだけで行う
 - Ollama + GLM-OCR（0.9B。`--model glm-ocr` / `[models] ocr` で選べる OCR エンジン）
 - 後処理: senzen_word（旧字体・仮名変換、自作PyPIパッケージ）、jaconv（全角正規化）、LLMリライト（qwen3.5:9b）
 
@@ -87,7 +87,7 @@ uv add <package>
 
 ## 重要な制約
 - 対象文書: 旧字体、カタカナ仮名遣い、歴史的仮名遣い、右横書き
-- NVIDIA GPUなし → NDLOCR ver.2は使用不可
+- NVIDIA GPUなし → NDLOCR（Lite ではない別製品）ver.2 は使用不可。NDLOCR-Lite 2.0.0 は CPU で動くので使える
 - 外部送信禁止 → クラウドOCR APIは使用不可
 
 ## コード規約
