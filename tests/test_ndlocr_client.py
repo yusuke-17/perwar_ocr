@@ -294,7 +294,7 @@ def test_missing_source_is_not_installed(tmp_path):
 
 def test_missing_model_is_not_installed(tmp_path):
     """モデルが 1 本でも足りなければ未導入で、足りないファイルを名指しする"""
-    missing = "src/model/deim-s-1024x1024.onnx"
+    missing = "src/model/deim-s-1024x1024-261124.onnx"
     client = _client(_install(tmp_path / "ndlocr", skip={missing}), FakeBackend())
 
     with pytest.raises(NdlocrNotInstalledError) as excinfo:
@@ -371,6 +371,62 @@ def test_broken_image_is_image_error(tmp_path):
 
     with pytest.raises(ImageFileError):
         client.ocr(broken)
+
+
+# ---------- UpstreamBackend（偽の ocr モジュールで上流への渡し方を確かめる） ----------
+
+
+class _FakeOcrModule:
+    """上流の src/ocr.py の代わり。呼ばれた引数を記録し、決まった行を返す"""
+
+    def __init__(self):
+        self.run_calls: list[tuple[tuple, dict]] = []
+        self.recognizer_weights: list[str] = []
+
+    def get_detector(self, args):
+        return "detector"
+
+    def get_recognizer(self, args, weights_path=None):
+        weights = weights_path or args.rec_weights
+        self.recognizer_weights.append(weights)
+        return f"recognizer:{weights}"
+
+    def _run_ocr_on_image_array(self, *args, **kwargs):
+        self.run_calls.append((args, kwargs))
+        return {"json_lines": [_col("本文ノ列", 900)]}
+
+
+def test_upstream_backend_does_not_enable_character_inclusion(tmp_path):
+    """上流の異体字包摂（text_transform）を渡さず、認識した字のまま受け取る（仕様: 異体字包摂を使わない）"""
+    fake = _FakeOcrModule()
+    backend = ndlocr_client.UpstreamBackend()
+    backend._ocr = fake  # import_module の代わり（本物の src/ocr.py は読まない）
+    backend.load_models(tmp_path)
+
+    lines = backend.recognize(object(), "page.png")
+
+    assert lines == [_col("本文ノ列", 900)]
+    assert len(fake.run_calls) == 1
+    args, kwargs = fake.run_calls[0]
+    assert kwargs.get("text_transform") is None
+    assert len(args) <= 8  # 位置引数でも渡していない（9 番目が text_transform）
+
+
+def test_upstream_backend_reads_every_line_with_100_char_model(tmp_path):
+    """認識モデルは 100 字用を 1 つだけ読み込み、30・50・100 字用の枠すべてに渡す（仕様: 長い列を最後まで読む）"""
+    fake = _FakeOcrModule()
+    backend = ndlocr_client.UpstreamBackend()
+    backend._ocr = fake
+    backend.load_models(tmp_path)
+
+    backend.recognize(object(), "page.png")
+
+    assert len(fake.recognizer_weights) == 1
+    assert fake.recognizer_weights[0].endswith("parseq-ndl-24x768-100-tiny-153epoch-261124.onnx")
+    args, _kwargs = fake.run_calls[0]
+    detector, rec30, rec50, rec100 = args[:4]
+    assert detector == "detector"
+    assert rec30 == rec50 == rec100 == f"recognizer:{fake.recognizer_weights[0]}"
 
 
 # ---------- 版の取得 ----------
