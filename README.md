@@ -270,7 +270,7 @@ git commit -m "NDLOCR-Liteを<新しいタグ>に更新"
 
 モデルのファイル名が変わった版では、`utils/ndlocr_client.py` のモデル名（v2.0.0 の CLI の既定値を写したもの）も直す。
 
-v2.0.0 の使い方で、上流の既定と違うところが 2 つある（理由は `survey/ndlocr-lite-v2-survey.md` と `openspec/changes/archive/` の ndlocr-lite-v2 の design）。
+v2.0.0 の使い方で、上流の既定と違うところが 2 つある（理由は `survey/ndlocr-lite-v2-survey.md` と `openspec/changes/archive/2026-11-29-ndlocr-lite-v2/design.md`）。
 
 - **異体字包摂は使わない**。検索用に字を代表字へ寄せる表で、本文に当てると「牛肉→牛宍」「埼玉→崎玉」のような誤変換が出る。旧字体の変換は senzen_word が担う
 - **すべての列を 100 字用の認識モデルで読む**。上流の既定（30・50・100 字用の使い分け）では、長い列の後半を信頼度が高いまま読み落とすことがある
